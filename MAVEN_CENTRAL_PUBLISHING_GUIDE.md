@@ -17,9 +17,9 @@ This guide documents the complete process for publishing the Cloudinary Java SDK
    - Legacy `ossrhToken` and `ossrhTokenPassword` (if available)
 
 2. **GPG Setup:**
-   - GPG key imported: `6B42474E50D0D89A01B40AC225FE63F85DCB788F`
-   - Private key available in repository: `private-key.asc`
-   - Password: `nwov0aaStnO4`
+   - The release signing key imported into your local GPG keyring
+   - The key's passphrase, taken from the team's secret store
+   - Never commit the private key or its passphrase to this repository
 
 3. **Java Version:**
    - **Java 8+** (current project targets Java 8)
@@ -205,7 +205,7 @@ systemProp.org.gradle.internal.publish.checksums.insecure=true
 
 ```bash
 # Navigate to project
-cd /Users/adimizrahi/Development/Java/cloudinary_java
+cd /path/to/cloudinary_java
 
 # Verify Java version (should be Java 8+)
 java -version
@@ -305,7 +305,7 @@ echo "SHA1 checksums:" && find com/cloudinary/cloudinary-* -name "*.sha1" | wc -
 cd ~/.m2/repository
 
 # Create the complete bundle for Central Portal upload
-BUNDLE_NAME="cloudinary-java-$(grep '^version=' ~/Development/Java/cloudinary_java/gradle.properties | cut -d'=' -f2)-bundle-COMPLETE.tar.gz"
+BUNDLE_NAME="cloudinary-java-$(grep '^version=' /path/to/cloudinary_java/gradle.properties | cut -d'=' -f2)-bundle-COMPLETE.tar.gz"
 
 tar -czf ~/"$BUNDLE_NAME" \
 $(find com/cloudinary/cloudinary-* \

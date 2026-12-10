@@ -168,15 +168,9 @@ Unlike most Admin API methods, these take no trailing options `Map`:
 cloudinary.api().listMetadataFields();                          // no arguments
 cloudinary.api().metadataFieldByFieldId("photographer");
 cloudinary.api().updateMetadataField("photographer", field);
-cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"));
-cloudinary.api().restoreDatasourceEntries("usage_rights", Arrays.asList("editorial"));
 cloudinary.api().deleteMetadataField("photographer");
 cloudinary.api().addMetadataField(field);                       // one argument
 ```
-
-`deleteDatasourceEntries` marks values inactive (restorable). Passing
-`ObjectUtils.asMap("permanent", true)` as a third argument deletes them for good, max 20 per
-call, and returns only the deleted values with `partial` and `count`.
 
 `addMetadataField` returns the stored definition, including defaults the server filled in:
 
@@ -189,6 +183,21 @@ call, and returns only the deleted values with `partial` and `count`.
 Deleting a field removes it from the schema; values already stored on assets become inaccessible
 through it. There are also conditional-rule methods (`addMetadataRule`, `listMetadataRules`,
 `updateMetadataRule`, `deleteMetadataRule`) for making one field's validity depend on another.
+
+### Datasource values
+
+These take an optional trailing options `Map`:
+
+```java
+cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"));
+cloudinary.api().restoreDatasourceEntries("usage_rights", Arrays.asList("editorial"));
+cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"),
+        ObjectUtils.asMap("permanent", true));
+```
+
+`deleteDatasourceEntries` marks values inactive (restorable). With `permanent` set to `true` it
+deletes them for good, max 20 per call, and returns only the deleted values with `partial` and
+`count` (the number of active values left).
 
 ## Related
 

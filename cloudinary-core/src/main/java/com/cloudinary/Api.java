@@ -801,8 +801,10 @@ public class Api {
      *                          datasources to avoid excessive memory usage.
      *                          Set {@code permanent} to {@code true} to delete the entries for good instead of marking
      *                          them inactive (max 20 entries); the response then holds only the deleted entries,
-     *                          with {@code partial} and {@code count}.
-     * @return The remaining datasource entries, or an empty response if {@code skip_response_body} is set.
+     *                          with {@code partial} and {@code count} (the number of active entries left).
+     * @return The remaining datasource entries; only the deleted entries, with {@code partial} and {@code count}
+     *         (the number of active entries left), if {@code permanent} is set; or an empty response if
+     *         {@code skip_response_body} is set.
      * @throws Exception
      */
     public ApiResponse deleteDatasourceEntries(String fieldExternalId, List<String> entriesExternalId, Map options) throws Exception {

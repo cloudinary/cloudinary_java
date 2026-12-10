@@ -184,6 +184,21 @@ Deleting a field removes it from the schema; values already stored on assets bec
 through it. There are also conditional-rule methods (`addMetadataRule`, `listMetadataRules`,
 `updateMetadataRule`, `deleteMetadataRule`) for making one field's validity depend on another.
 
+### Datasource values
+
+These take an optional trailing options `Map`:
+
+```java
+cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"));
+cloudinary.api().restoreDatasourceEntries("usage_rights", Arrays.asList("editorial"));
+cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"),
+        ObjectUtils.asMap("permanent", true));
+```
+
+`deleteDatasourceEntries` marks values inactive (restorable). With `permanent` set to `true` it
+deletes them for good, max 20 per call, and returns only the deleted values with `partial` and
+`count` (the number of active values left).
+
 ## Related
 
 - [upload-image.md](upload-image.md)

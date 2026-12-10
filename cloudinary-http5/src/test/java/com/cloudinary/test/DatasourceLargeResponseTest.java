@@ -1,21 +1,16 @@
 package com.cloudinary.test;
 
-import com.cloudinary.Cloudinary;
 import com.cloudinary.api.ApiResponse;
 import com.cloudinary.api.exceptions.BadRequest;
 import com.cloudinary.api.exceptions.GeneralError;
 import com.cloudinary.api.exceptions.NotFound;
 import com.cloudinary.metadata.MetadataDataSource;
 import com.cloudinary.utils.ObjectUtils;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.After;
-import org.junit.Before;
+import com.sun.net.httpserver.HttpExchange;
 import org.junit.Test;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
+import java.io.IOException;
 import java.io.OutputStream;
-import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -31,11 +26,9 @@ import static org.junit.Assert.fail;
  * Run with a constrained heap (e.g. an IDE run configuration with {@code -Xmx256m}) to act as an OOM regression test:
  * with 300k entries (override with {@code -Ddatasource.test.entries}) the pre-fix response handling runs out of memory.
  */
-public class DatasourceLargeResponseTest {
+public class DatasourceLargeResponseTest extends MockedApiTest {
     private static final int LARGE_ENTRIES = Integer.getInteger("datasource.test.entries", 300_000);
 
-    private HttpServer server;
-    private Cloudinary cloudinary;
     private volatile int status = 200;
     private volatile String errorBody;
     private volatile int responseEntries = 3;
@@ -43,71 +36,51 @@ public class DatasourceLargeResponseTest {
     private volatile String rawBody;
     private final AtomicInteger receivedEntries = new AtomicInteger();
 
-    @Before
-    public void setUp() throws Exception {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", exchange -> {
-            ByteArrayOutputStream body = new ByteArrayOutputStream();
-            try (InputStream in = exchange.getRequestBody()) {
-                byte[] buf = new byte[8192];
-                int n;
-                while ((n = in.read(buf)) > 0) body.write(buf, 0, n);
-            }
-            String req = new String(body.toByteArray(), StandardCharsets.UTF_8);
-            int count = 0;
-            for (int i = req.indexOf("\"external_id\""); i >= 0; i = req.indexOf("\"external_id\"", i + 1)) count++;
-            receivedEntries.set(count);
+    @Override
+    protected void respond(HttpExchange exchange, String req) throws IOException {
+        int count = 0;
+        for (int i = req.indexOf("\"external_id\""); i >= 0; i = req.indexOf("\"external_id\"", i + 1)) count++;
+        receivedEntries.set(count);
 
-            exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-            exchange.getResponseHeaders().set("X-FeatureRateLimit-Limit", "500");
-            exchange.getResponseHeaders().set("X-FeatureRateLimit-Remaining", "499");
-            exchange.getResponseHeaders().set("X-FeatureRateLimit-Reset", "Wed, 01 Jan 2031 00:00:00 GMT");
-            if (status != 200) {
-                byte[] err = errorBody.getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(status, err.length);
-                try (OutputStream os = exchange.getResponseBody()) { os.write(err); }
-                return;
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        exchange.getResponseHeaders().set("X-FeatureRateLimit-Limit", "500");
+        exchange.getResponseHeaders().set("X-FeatureRateLimit-Remaining", "499");
+        exchange.getResponseHeaders().set("X-FeatureRateLimit-Reset", "Wed, 01 Jan 2031 00:00:00 GMT");
+        if (status != 200) {
+            byte[] err = errorBody.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, err.length);
+            try (OutputStream os = exchange.getResponseBody()) { os.write(err); }
+            return;
+        }
+        if (rawBody != null) {
+            byte[] raw = rawBody.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, raw.length == 0 ? -1 : raw.length);
+            if (raw.length > 0) {
+                try (OutputStream os = exchange.getResponseBody()) { os.write(raw); }
             }
-            if (rawBody != null) {
-                byte[] raw = rawBody.getBytes(StandardCharsets.UTF_8);
-                exchange.sendResponseHeaders(200, raw.length == 0 ? -1 : raw.length);
-                if (raw.length > 0) {
-                    try (OutputStream os = exchange.getResponseBody()) { os.write(raw); }
-                }
-                exchange.close();
-                return;
+            exchange.close();
+            return;
+        }
+        if (truncate) {
+            // promise more bytes than we send, then drop the connection mid-body
+            exchange.sendResponseHeaders(200, 1_000_000);
+            OutputStream os = exchange.getResponseBody();
+            os.write("{\"values\":[{\"external_id\":\"a".getBytes(StandardCharsets.UTF_8));
+            os.flush();
+            exchange.close();
+            return;
+        }
+        exchange.sendResponseHeaders(200, 0); // chunked, generated on the fly
+        try (OutputStream os = exchange.getResponseBody()) {
+            os.write("{\"values\":[".getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < responseEntries; i++) {
+                sb.append(i == 0 ? "" : ",").append("{\"external_id\":\"id").append(i)
+                        .append("\",\"value\":\"vé中").append(i).append("\"}");
+                if (sb.length() > 8192) { os.write(sb.toString().getBytes(StandardCharsets.UTF_8)); sb.setLength(0); }
             }
-            if (truncate) {
-                // promise more bytes than we send, then drop the connection mid-body
-                exchange.sendResponseHeaders(200, 1_000_000);
-                OutputStream os = exchange.getResponseBody();
-                os.write("{\"values\":[{\"external_id\":\"a".getBytes(StandardCharsets.UTF_8));
-                os.flush();
-                exchange.close();
-                return;
-            }
-            exchange.sendResponseHeaders(200, 0); // chunked, generated on the fly
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write("{\"values\":[".getBytes(StandardCharsets.UTF_8));
-                StringBuilder sb = new StringBuilder();
-                for (int i = 0; i < responseEntries; i++) {
-                    sb.append(i == 0 ? "" : ",").append("{\"external_id\":\"id").append(i)
-                            .append("\",\"value\":\"vé中").append(i).append("\"}");
-                    if (sb.length() > 8192) { os.write(sb.toString().getBytes(StandardCharsets.UTF_8)); sb.setLength(0); }
-                }
-                os.write(sb.append("]}").toString().getBytes(StandardCharsets.UTF_8));
-            }
-        });
-        server.start();
-        Map<String, Object> config = ObjectUtils.asMap(
-                "cloud_name", "test", "api_key", "key", "api_secret", "secret",
-                "upload_prefix", "http://127.0.0.1:" + server.getAddress().getPort());
-        cloudinary = new Cloudinary(config);
-    }
-
-    @After
-    public void tearDown() {
-        server.stop(0);
+            os.write(sb.append("]}").toString().getBytes(StandardCharsets.UTF_8));
+        }
     }
 
     private static List<MetadataDataSource.Entry> entries(int n) {

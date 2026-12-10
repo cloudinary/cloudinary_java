@@ -42,6 +42,9 @@ public class DatasourceLargeResponseTest {
     private volatile boolean truncate = false;
     private volatile String rawBody;
     private final AtomicInteger receivedEntries = new AtomicInteger();
+    private volatile String requestMethod;
+    private volatile String requestPath;
+    private volatile String requestBody;
 
     @Before
     public void setUp() throws Exception {
@@ -57,6 +60,9 @@ public class DatasourceLargeResponseTest {
             int count = 0;
             for (int i = req.indexOf("\"external_id\""); i >= 0; i = req.indexOf("\"external_id\"", i + 1)) count++;
             receivedEntries.set(count);
+            requestMethod = exchange.getRequestMethod();
+            requestPath = exchange.getRequestURI().getPath();
+            requestBody = req;
 
             exchange.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
             exchange.getResponseHeaders().set("X-FeatureRateLimit-Limit", "500");
@@ -148,6 +154,21 @@ public class DatasourceLargeResponseTest {
     public void testDeleteEntriesResponseParsed() throws Exception {
         ApiResponse res = cloudinary.api().deleteDatasourceEntries("upc", java.util.Arrays.asList("a"));
         assertEquals(3, ((List<?>) res.get("values")).size());
+    }
+
+    @Test
+    public void testDeleteEntriesPermanentParam() throws Exception {
+        cloudinary.api().deleteDatasourceEntries("upc", java.util.Arrays.asList("a"));
+        assertEquals("{\"external_ids\":[\"a\"]}", requestBody);
+
+        cloudinary.api().deleteDatasourceEntries("upc", java.util.Arrays.asList("a"),
+                ObjectUtils.asMap("permanent", true));
+        assertEquals("DELETE", requestMethod);
+        assertTrue(requestPath, requestPath.endsWith("/metadata_fields/upc/datasource"));
+        Map<?, ?> body = ObjectUtils.toMap(new org.cloudinary.json.JSONObject(requestBody));
+        assertEquals(java.util.Arrays.asList("a"), body.get("external_ids"));
+        assertEquals(true, body.get("permanent"));
+        assertEquals(2, body.size());
     }
 
     @Test

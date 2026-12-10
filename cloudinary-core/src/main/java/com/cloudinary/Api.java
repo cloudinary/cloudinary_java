@@ -799,12 +799,19 @@ public class Api {
      * @param options           Extra options. Set {@code skip_response_body} to {@code true} to skip parsing the response
      *                          (which echoes the whole datasource) and return an empty response; recommended for very large
      *                          datasources to avoid excessive memory usage.
+     *                          Set {@code permanent} to {@code true} to delete the entries for good instead of marking
+     *                          them inactive (max 20 entries); the response then holds only the deleted entries,
+     *                          with {@code partial} and {@code count}.
      * @return The remaining datasource entries, or an empty response if {@code skip_response_body} is set.
      * @throws Exception
      */
     public ApiResponse deleteDatasourceEntries(String fieldExternalId, List<String> entriesExternalId, Map options) throws Exception {
         List<String> uri = Arrays.asList("metadata_fields", fieldExternalId, "datasource");
-        return callApi(HttpMethod.DELETE, uri, Collections.singletonMap("external_ids", entriesExternalId), withJsonContentType(options));
+        Map<String, Object> params = ObjectUtils.asMap("external_ids", entriesExternalId);
+        if (options != null && ObjectUtils.asBoolean(options.get("permanent"), false)) {
+            params.put("permanent", true);
+        }
+        return callApi(HttpMethod.DELETE, uri, params, withJsonContentType(options));
     }
 
     /**

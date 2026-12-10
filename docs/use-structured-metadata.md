@@ -168,9 +168,15 @@ Unlike most Admin API methods, these take no trailing options `Map`:
 cloudinary.api().listMetadataFields();                          // no arguments
 cloudinary.api().metadataFieldByFieldId("photographer");
 cloudinary.api().updateMetadataField("photographer", field);
+cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editorial"));
+cloudinary.api().restoreDatasourceEntries("usage_rights", Arrays.asList("editorial"));
 cloudinary.api().deleteMetadataField("photographer");
 cloudinary.api().addMetadataField(field);                       // one argument
 ```
+
+`deleteDatasourceEntries` marks values inactive (restorable). Passing
+`ObjectUtils.asMap("permanent", true)` as a third argument deletes them for good, max 20 per
+call, and returns only the deleted values with `partial` and `count`.
 
 `addMetadataField` returns the stored definition, including defaults the server filled in:
 

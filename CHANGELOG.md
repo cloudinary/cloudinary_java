@@ -1,3 +1,8 @@
+2.7.0 / 2026-12-11
+==================
+
+* Add permanent option to delete datasource entries api
+
 2.6.0 / 2026-10-28
 ==================
 

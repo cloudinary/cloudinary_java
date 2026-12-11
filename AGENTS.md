@@ -71,15 +71,17 @@ and one error-handling block mapping every failure to a non-zero exit with a rea
   third-party packages.
 - Prefer `asset_id` (immutable) over `public_id` (changes on rename) when showing how to store a
   reference. Five `Api` methods accept an asset ID; nothing in `Uploader` does.
-- `README.md` shows the released version, which the release script updates. Pages in `docs/` use
-  `X.Y.Z`, because the release script does not touch them.
+- `README.md` shows the released version, which the release scripts update. Pages in `docs/` use
+  `X.Y.Z`, because the release scripts do not touch them.
 
 ## Git workflow
 
 - Branch from `master`; keep changes focused; one topic per pull request.
-- Do not edit `CHANGELOG.md` or bump the version. Releases run `tools/update_version.sh <version>`,
-  which rewrites `Cloudinary.VERSION` in `Cloudinary.java`, `version=` in `gradle.properties`, and
-  the version in `README.md`. It reads the `VERSION` line with a regex; do not reformat it.
+- Do not edit `CHANGELOG.md` or bump the version. The Release PR workflow runs
+  `tools/release/bump_version.sh <version>`, which rewrites `Cloudinary.VERSION` in
+  `Cloudinary.java`, `version=` in `gradle.properties`, and the version in `README.md`. It matches
+  the `VERSION` line with a regex; do not reformat it. The release process is described in
+  `tools/release/README.md`.
 - Keep secrets out of everything — code, tests, fixtures, docs, commit messages. Grep the diff
   for `cloudinary://` with real values before pushing.
 - Never commit `tools/cloudinary_url.txt`, `/out/`, or media left behind by running examples.
@@ -107,8 +109,8 @@ and one error-handling block mapping every failure to a non-zero exit with a rea
   3. `ProgressCallback` overloads compile on `cloudinary-http5` and throw
      `IllegalArgumentException: Progress callback is not supported` when called.
   4. `Url.resourcType(String)` is retained alongside `resourceType(String)` for compatibility.
-- Touching `publish.gradle`, `gradle.properties`, `MAVEN_CENTRAL_PUBLISHING_GUIDE.md`, or the
-  release script.
+- Touching `publish.gradle`, `gradle.properties`, the release workflows, or the scripts in
+  `tools/release/`.
 - Adding a typed response object, a linter, or a formatter.
 - Modifying the legacy sample apps in `samples/`.
 

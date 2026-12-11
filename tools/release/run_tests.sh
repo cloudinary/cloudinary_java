@@ -3,8 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-# The account provisioning tests are not part of the release tests
-unset CLOUDINARY_ACCOUNT_URL
 for module in core http5 taglib; do
   ./gradlew createTestSubAccount -PmoduleName="$module"
   unset CLOUDINARY_URL

@@ -22,11 +22,12 @@ The artifacts appear on Maven Central a few minutes after the workflow finishes.
 
 ## Run the Release workflow by hand
 
-**Release** can also be started from the Actions tab, on `master` only.
+**Release** can also be started from the Actions tab, on `master` only. To check everything
+without releasing, leave all inputs as they are and run it: `dry_run` is on by default.
 
 | Input | Default | Effect |
 |---|---|---|
-| `dry_run` | on | Build, sign and check the credentials. Nothing is uploaded or tagged. |
+| `dry_run` | on | Build, sign and check the credentials. Nothing is uploaded or tagged, whatever `publish` and `github_release` say. |
 | `tests` | on | Run the tests. |
 | `publish` | on | Upload to Maven Central. |
 | `github_release` | on | Create the tag and GitHub release. |

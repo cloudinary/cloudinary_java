@@ -24,7 +24,7 @@ elif [[ "$force" != "true" ]]; then
   status=0
   git ls-remote --exit-code --tags origin "refs/tags/$version" > /dev/null || status=$?
   case "$status" in
-    0) echo "Tag $version already exists, nothing to release" >&2; proceed=false ;;
+    0) notice "Version $version is already released (the tag exists), so nothing was done. Use force to run anyway"; proceed=false ;;
     2) echo "Tag $version does not exist yet" >&2 ;;
     *) die "Could not check the tags on origin" ;;
   esac

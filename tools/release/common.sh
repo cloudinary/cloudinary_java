@@ -17,6 +17,15 @@ die() {
   exit 1
 }
 
+# Prints a message that GitHub Actions also shows on the run page
+notice() {
+  if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::notice::$*" >&2
+  else
+    echo "$*" >&2
+  fi
+}
+
 # Prints the version from gradle.properties
 current_version() {
   local version
@@ -53,13 +62,14 @@ central_login() {
 # Imports the signing key from the environment and sets SIGNING_KEY to its fingerprint
 import_signing_key() {
   : "${JAVA_GPG_SECRET_KEY:?JAVA_GPG_SECRET_KEY is not set}"
-  gpg --batch --import <<< "$JAVA_GPG_SECRET_KEY"
-  SIGNING_KEY=$(gpg --batch --show-keys --with-colons <<< "$JAVA_GPG_SECRET_KEY" | awk -F: '$1 == "fpr" { print $10; exit }')
+  gpg --batch --quiet --import <<< "$JAVA_GPG_SECRET_KEY" || die "Could not import the signing key"
+  SIGNING_KEY=$(gpg --batch --quiet --show-keys --with-colons <<< "$JAVA_GPG_SECRET_KEY" | awk -F: '$1 == "fpr" { print $10; exit }')
   [[ -n "$SIGNING_KEY" ]] || die "Could not read the fingerprint of the signing key"
 }
 
 # Writes a detached signature next to the given file, made with the imported key
 sign_file() {
   : "${GPG_PASSWORD:?GPG_PASSWORD is not set}"
-  gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --local-user "$SIGNING_KEY" --armor --detach-sign "$1" <<< "$GPG_PASSWORD"
+  gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-fd 0 --local-user "$SIGNING_KEY" --armor --detach-sign "$1" <<< "$GPG_PASSWORD" \
+    || die "Could not sign $1: check the signing key and its passphrase"
 }

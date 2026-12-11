@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'patch, minor, major, or an explicit version (for example 2.7.0)'
+        description: 'New version: patch, minor, major, or an explicit version such as 2.7.0'
         required: true
         default: 'patch'
       force:
-        description: 'Overwrite the release branch if it already exists'
+        description: 'Force: rebuild the release branch if it already exists (overwrites edits made in its pull request)'
         type: boolean
         default: false
 

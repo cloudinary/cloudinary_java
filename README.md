@@ -13,12 +13,12 @@ Upload, transform, optimize, and manage images and videos with Cloudinary from J
 <dependency>
     <groupId>com.cloudinary</groupId>
     <artifactId>cloudinary-http5</artifactId>
-    <version>2.6.0</version>
+    <version>2.7.0</version>
 </dependency>
 ```
 
 ```groovy
-implementation 'com.cloudinary:cloudinary-http5:2.6.0'
+implementation 'com.cloudinary:cloudinary-http5:2.7.0'
 ```
 
 For JSP tags, also add `cloudinary-taglib`.

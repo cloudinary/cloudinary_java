@@ -1,3 +1,12 @@
+2.7.0 / 2026-12-11
+==================
+
+* Add agent-readable docs, AGENTS.md, and restructure README
+* Add permanent option to delete datasource entries api
+* Clean up Maven Central publishing guide
+* Add release workflows
+* Clarify release workflow inputs and messages
+
 2.6.0 / 2026-10-28
 ==================
 

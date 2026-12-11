@@ -144,6 +144,7 @@ public class Uploader {
                 result = upload(file, options);
             } else {
                 if (!options.containsKey("filename") && StringUtils.isNotBlank(filename)) {
+                    options = new HashMap(options);
                     options.put("filename", filename);
                 }
                 result = uploadLargeParts(input, options, bufferSize, length, offset, uniqueUploadId, progressCallback);

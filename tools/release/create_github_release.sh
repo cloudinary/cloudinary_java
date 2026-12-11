@@ -15,6 +15,8 @@ awk -v header="$version / " '
   !found && index($0, header) == 1 { found = 1 }
 ' CHANGELOG.md > "$notes"
 
+[[ -s "$notes" ]] || notice "CHANGELOG.md has no entry for $version, so the release notes are empty"
+
 # Update the release when it already exists
 if gh release view "$version" > /dev/null 2>&1; then
   gh release edit "$version" --title "Version $version" --notes-file "$notes"

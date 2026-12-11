@@ -17,7 +17,7 @@ Stages, run in this order when none is given:
   release   create the tag and GitHub release
 
 Options:
-  --dry-run   stop after verify; nothing is uploaded or tagged
+  --dry-run   skip publish and release; nothing is uploaded or tagged
   --force     upload even when the version is already on Maven Central
 EOF
   exit 1
@@ -58,4 +58,4 @@ for stage in "${stages[@]}"; do
     release) tools/release/create_github_release.sh ;;
   esac
 done
-echo "Done. Bundle: $bundle"
+echo "Done"

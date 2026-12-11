@@ -9,23 +9,23 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Build, sign and verify credentials without publishing'
+        description: 'Dry run: build, sign and check the credentials only. Nothing is uploaded or tagged'
         type: boolean
         default: true
       tests:
-        description: 'Run the tests'
+        description: 'Run the tests before building'
         type: boolean
         default: true
       publish:
-        description: 'Upload to Maven Central'
+        description: 'Upload to Maven Central (ignored on a dry run)'
         type: boolean
         default: true
       github_release:
-        description: 'Create the tag and GitHub release'
+        description: 'Create the tag and GitHub release (ignored on a dry run)'
         type: boolean
         default: true
       force:
-        description: 'Run even if the tag exists or the version is already on Maven Central'
+        description: 'Force: run even if the tag exists or the version is already on Maven Central'
         type: boolean
         default: false
 

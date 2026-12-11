@@ -24,10 +24,11 @@ import_signing_key
 # Add a verified signature and checksums next to every jar and pom
 find "$path" -type f \( -name '*.jar' -o -name '*.pom' \) | sort | while read -r file; do
   sign_file "$file"
-  gpg --batch --verify "$file.asc" "$file"
+  gpg --batch --quiet --verify "$file.asc" "$file" 2> /dev/null || die "The signature of $file does not verify"
   md5sum "$file" | cut -d' ' -f1 > "$file.md5"
   sha1sum "$file" | cut -d' ' -f1 > "$file.sha1"
 done
 rm -f "$bundle"
-zip -r "$bundle" "$path" -x '*maven-metadata*'
+zip -q -r "$bundle" "$path" -x '*maven-metadata*'
 unzip -l "$bundle"
+echo "Signed bundle: $bundle"

@@ -18,9 +18,13 @@ if [[ "$code" != "200" ]]; then
   cat "$work/response" >&2
   die "Sonatype did not accept the token for $group (HTTP $code)"
 fi
-echo "Sonatype accepted the token: $(cat "$work/response")"
+echo "OK: Sonatype accepted the token"
 
-# The key and passphrase must be able to sign
+# The key and passphrase must be able to sign, in a fresh keyring so that no cached passphrase is used
+GNUPGHOME="$work/signing"
+export GNUPGHOME
+mkdir -m 700 "$GNUPGHOME"
+trap 'GNUPGHOME="$work/signing" gpgconf --kill gpg-agent 2> /dev/null; rm -rf "$work"' EXIT
 import_signing_key
 file="$work/probe"
 echo probe > "$file"
@@ -28,7 +32,7 @@ sign_file "$file"
 keys=$(gpg --batch --status-fd 1 --verify "$file.asc" "$file" 2> /dev/null | awk '$2 == "VALIDSIG" { print $3, $NF }' || true)
 [[ -n "$keys" ]] || die "Could not verify a signature made with the signing key"
 primary=${keys#* }
-echo "Signed with key ${keys% *} of primary key $primary"
+echo "OK: the signing key and passphrase work (key $primary)"
 
 # The public key must be on a keyserver and verify the signature
 GNUPGHOME="$work/keyserver-check"
@@ -36,9 +40,10 @@ export GNUPGHOME
 mkdir -m 700 "$GNUPGHOME"
 for keyserver in "${KEYSERVERS[@]}"; do
   url="$keyserver$primary"
-  if curl -fsS -m 30 "$url" | gpg --batch --import && gpg --batch --verify "$file.asc" "$file"; then
-    echo "Public key $primary is published and verifies the signature ($url)"
+  if curl -fsS -m 30 "$url" 2> /dev/null | gpg --batch --quiet --import 2> /dev/null \
+    && gpg --batch --quiet --verify "$file.asc" "$file" 2> /dev/null; then
+    echo "OK: the public key is on a keyserver and verifies the signature"
     exit 0
   fi
 done
-die "Public key $primary was not found on any keyserver"
+die "The public key $primary was not found on a keyserver, so Maven Central cannot verify the signatures"

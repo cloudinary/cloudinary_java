@@ -1,0 +1,223 @@
+name: Release
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - gradle.properties
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Build, sign and verify credentials without publishing'
+        type: boolean
+        default: true
+      tests:
+        description: 'Run the tests'
+        type: boolean
+        default: true
+      publish:
+        description: 'Upload to Maven Central'
+        type: boolean
+        default: true
+      github_release:
+        description: 'Create the tag and GitHub release'
+        type: boolean
+        default: true
+      force:
+        description: 'Run even if the tag exists or the version is already on Maven Central'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && github.run_id || 'publish' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check version
+    if: github.repository == 'cloudinary/cloudinary_java'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      dry_run: ${{ steps.version.outputs.dry_run }}
+      force: ${{ steps.version.outputs.force }}
+      proceed: ${{ steps.version.outputs.proceed }}
+      tests: ${{ steps.version.outputs.tests }}
+      build: ${{ steps.version.outputs.build }}
+      publish: ${{ steps.version.outputs.publish }}
+      release: ${{ steps.version.outputs.release }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Read version
+        id: version
+        env:
+          REF: ${{ github.ref }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+          RUN_TESTS: ${{ github.event_name != 'workflow_dispatch' || inputs.tests }}
+          RUN_PUBLISH: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
+          RUN_RELEASE: ${{ github.event_name != 'workflow_dispatch' || inputs.github_release }}
+        run: tools/release/check_version.sh >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test
+    needs: check
+    if: needs.check.outputs.proceed == 'true' && needs.check.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+
+      - name: Run tests
+        run: tools/release/run_tests.sh
+
+  build:
+    name: Build
+    needs: [check, test]
+    if: >-
+      !cancelled() && needs.check.outputs.proceed == 'true' && needs.check.outputs.build == 'true' &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.check.outputs.tests != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 8
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: 'temurin'
+          java-version: '8'
+
+      - name: Build artifacts
+        run: tools/release/build.sh "$RUNNER_TEMP/m2"
+
+      - name: Upload unsigned artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: unsigned-artifacts
+          path: ${{ runner.temp }}/m2
+          if-no-files-found: error
+
+  sign:
+    name: Sign
+    needs: [check, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download unsigned artifacts
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: unsigned-artifacts
+          path: ${{ runner.temp }}/m2
+
+      - name: Sign artifacts and create bundle
+        env:
+          JAVA_GPG_SECRET_KEY: ${{ secrets.JAVA_GPG_SECRET_KEY }}
+          GPG_PASSWORD: ${{ secrets.GPG_PASSWORD }}
+        run: tools/release/sign_bundle.sh "$RUNNER_TEMP/m2" "$RUNNER_TEMP/cloudinary-java-$VERSION-bundle.zip"
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: bundle
+          path: ${{ runner.temp }}/cloudinary-java-${{ needs.check.outputs.version }}-bundle.zip
+          if-no-files-found: error
+
+      - name: Verify credentials
+        if: needs.check.outputs.dry_run == 'true'
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          JAVA_GPG_SECRET_KEY: ${{ secrets.JAVA_GPG_SECRET_KEY }}
+          GPG_PASSWORD: ${{ secrets.GPG_PASSWORD }}
+        run: tools/release/verify_credentials.sh
+
+  publish:
+    name: Publish to Maven Central
+    needs: [check, sign]
+    if: ${{ !cancelled() && needs.sign.result == 'success' && needs.check.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Download bundle
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: bundle
+          path: ${{ runner.temp }}
+
+      - name: Publish to Maven Central
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          FORCE: ${{ needs.check.outputs.force }}
+        run: tools/release/publish.sh "$RUNNER_TEMP/cloudinary-java-$VERSION-bundle.zip"
+
+  github-release:
+    name: Create GitHub release
+    needs: [check, test, publish]
+    if: >-
+      !cancelled() && needs.check.outputs.proceed == 'true' && needs.check.outputs.release == 'true' &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.check.outputs.tests != 'true')) &&
+      (needs.publish.result == 'success' || (needs.publish.result == 'skipped' && needs.check.outputs.publish != 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/release/create_github_release.sh

@@ -1,0 +1,60 @@
+name: Release PR
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'patch, minor, major, or an explicit version (for example 2.7.0)'
+        required: true
+        default: 'patch'
+      force:
+        description: 'Overwrite the release branch if it already exists'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release-pr:
+    name: Open release PR
+    if: github.repository == 'cloudinary/cloudinary_java'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: master
+          fetch-depth: 0
+
+      - name: Compute new version
+        id: version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: |
+          new=$(tools/release/next_version.sh "$VERSION_INPUT")
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Update version
+        env:
+          NEW: ${{ steps.version.outputs.new }}
+        run: tools/release/bump_version.sh "$NEW"
+
+      - name: Update changelog
+        env:
+          NEW: ${{ steps.version.outputs.new }}
+        run: tools/release/update_changelog.sh "$NEW"
+
+      - name: Open pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ steps.version.outputs.new }}
+          FORCE: ${{ inputs.force }}
+        run: tools/release/open_pr.sh "$NEW"

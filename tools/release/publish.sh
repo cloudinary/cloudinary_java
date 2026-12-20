@@ -26,7 +26,7 @@ central_login
 deployment_id=$(curl -fsS -X POST \
   -H "Authorization: Bearer $CENTRAL_TOKEN" \
   -F "bundle=@$bundle;type=application/octet-stream" \
-  "$CENTRAL_API/upload?name=cloudinary-java-$version&publishingType=AUTOMATIC") \
+  "$CENTRAL_API/upload?name=Cloudinary%20Java%20SDK%20v$version&publishingType=AUTOMATIC") \
   || die "The upload to Sonatype failed: check the Sonatype credentials"
 echo "Deployment id: $deployment_id"
 

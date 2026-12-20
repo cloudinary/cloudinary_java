@@ -4,6 +4,7 @@ import com.cloudinary.Api;
 import com.cloudinary.Cloudinary;
 import com.cloudinary.api.ApiResponse;
 import com.cloudinary.api.exceptions.BadRequest;
+import com.cloudinary.api.exceptions.NotFound;
 import com.cloudinary.metadata.*;
 
 import com.cloudinary.test.helpers.Feature;
@@ -370,7 +371,72 @@ public abstract class AbstractStructuredMetadataTest extends MockableTest {
         assertNotNull(result);
     }
 
+    @Test
+    public void testSearchMetadataFieldDatasource() throws Exception {
+        String fieldExternalId = createSearchField("testSearchDatasource");
+
+        ApiResponse result = api.searchMetadataFieldDatasource(fieldExternalId, null, null);
+        assertEquals(3, ((List) result.get("values")).size());
+
+        result = api.searchMetadataFieldDatasource(fieldExternalId, "PRICO", null);
+        assertEquals(Collections.singletonList("search2"), searchResultIds(result, "values", "external_id"));
+
+        result = api.searchMetadataFieldDatasource(fieldExternalId, null, asMap("max_results", 1));
+        assertEquals(1, ((List) result.get("values")).size());
+
+        result = api.searchMetadataFieldDatasource(fieldExternalId, "apple", asMap("exact_match", true));
+        assertEquals(0, ((List) result.get("values")).size());
+
+        result = api.searchMetadataFieldDatasource(fieldExternalId, "apple_" + SUFFIX, asMap("exact_match", true));
+        assertEquals(Collections.singletonList("search1"), searchResultIds(result, "values", "external_id"));
+
+        result = api.searchMetadataFieldDatasource(fieldExternalId, "no_such_value", null);
+        assertEquals(0, ((List) result.get("values")).size());
+    }
+
+    @Test(expected = NotFound.class)
+    public void testSearchMetadataFieldDatasourceUnknownField() throws Exception {
+        api.searchMetadataFieldDatasource("no_such_field_" + SUFFIX, "apple", null);
+    }
+
+    @Test
+    public void testSearchAllMetadataFieldDatasources() throws Exception {
+        String fieldExternalId = createSearchField("testSearchAllDatasources");
+
+        ApiResponse result = api.searchAllMetadataFieldDatasources("PRICOT_" + SUFFIX, null);
+        List<Map> data = (List<Map>) result.get("data");
+        assertEquals(1, data.size());
+        assertEquals(fieldExternalId, data.get(0).get("field_id"));
+        assertEquals("search2", data.get(0).get("id"));
+        assertEquals("apricot_" + SUFFIX, data.get(0).get("value"));
+
+        result = api.searchAllMetadataFieldDatasources("_" + SUFFIX, asMap("max_results", 1));
+        assertEquals(1, ((List) result.get("data")).size());
+
+        result = api.searchAllMetadataFieldDatasources("no_such_value_" + SUFFIX, null);
+        assertEquals(0, ((List) result.get("data")).size());
+    }
+
     // Metadata test helpers
+    private String createSearchField(String labelPrefix) throws Exception {
+        MetadataField<String> enumField = new MetadataField<String>(MetadataFieldType.ENUM);
+        enumField.setLabel(labelPrefix + "_" + SUFFIX);
+        List<MetadataDataSource.Entry> entries = new ArrayList<MetadataDataSource.Entry>();
+        entries.add(new MetadataDataSource.Entry("search1", "apple_" + SUFFIX));
+        entries.add(new MetadataDataSource.Entry("search2", "apricot_" + SUFFIX));
+        entries.add(new MetadataDataSource.Entry("search3", "banana_" + SUFFIX));
+        enumField.setDataSource(new MetadataDataSource(entries));
+        return addFieldToAccount(enumField).get("external_id").toString();
+    }
+
+    private List<Object> searchResultIds(ApiResponse result, String listKey, String idKey) {
+        List<Object> ids = new ArrayList<Object>();
+        for (Map entry : (List<Map>) result.get(listKey)) {
+            ids.add(entry.get(idKey));
+        }
+        return ids;
+    }
+
     private SetMetadataField createSetField(String labelPrefix) {
         SetMetadataField setField = new SetMetadataField();
         String label = labelPrefix + "_" + SUFFIX;

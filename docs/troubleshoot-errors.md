@@ -109,9 +109,10 @@ try {
 ```
 
 Besides `ApiException` subclasses, an Admin API call throws `RuntimeException: Invalid JSON response
-from server ...` when the response body is not JSON, such as an HTML 502 page from a proxy, and
-`IllegalArgumentException: Must supply api_key` when credentials are missing. The `Exception`
-branch catches both. Catch `ApiException` first, then `Exception`.
+from server ...` when the response body is not JSON, such as an HTML 502 page from a proxy, or is
+JSON but not an object or an array, and `IllegalArgumentException: Must supply api_key` when
+credentials are missing. The `Exception` branch catches both. Catch `ApiException` first, then
+`Exception`.
 
 Neither block catches `UnknownError`; see the next section.
 

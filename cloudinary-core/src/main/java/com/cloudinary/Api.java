@@ -842,6 +842,52 @@ public class Api {
         return callApi(HttpMethod.POST, uri, Collections.singletonMap("external_ids", entriesExternalId), withJsonContentType(options));
     }
 
+    /**
+     * Search the active datasource entries of a given field
+     *
+     * @param fieldExternalId The id of the field to search in
+     * @param term            The text to search for, in any part of the value and ignoring case.
+     *                        {@code null} returns all the active entries.
+     * @param options         Extra options. {@code max_results} limits the number of entries returned.
+     *                        Set {@code exact_match} to {@code true} to match the whole value.
+     *                        Set {@code payload} to a map of the asset's metadata (field external id to value) to
+     *                        return only the entries that the conditional metadata rules allow for it.
+     * @return The matching datasource entries (a map with a {@code values} key).
+     * @throws Exception
+     */
+    public ApiResponse searchMetadataFieldDatasource(String fieldExternalId, String term, Map options) throws Exception {
+        List<String> uri = Arrays.asList("metadata_fields", fieldExternalId, "datasource", "search");
+        Map<String, Object> params = datasourceSearchParams(term, options, "max_results", "exact_match", "payload");
+        return callApi(HttpMethod.POST, uri, params, withJsonContentType(options));
+    }
+
+    /**
+     * Search the active datasource entries of all the fields
+     *
+     * @param term    The text to search for, in any part of the value and ignoring case.
+     * @param options Extra options. {@code max_results} limits the number of entries returned.
+     * @return The matching entries (a map with a {@code data} key), each with {@code field_id}, {@code id} and
+     *         {@code value}.
+     * @throws Exception
+     */
+    public ApiResponse searchAllMetadataFieldDatasources(String term, Map options) throws Exception {
+        List<String> uri = Arrays.asList("metadata_fields", "datasource", "search");
+        return callApi(HttpMethod.POST, uri, datasourceSearchParams(term, options, "max_results"), withJsonContentType(options));
+    }
+
+    // Builds the search params from the term and the given option keys, leaving out the ones not set
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static Map<String, Object> datasourceSearchParams(String term, Map options, String... keys) {
+        Map<String, Object> params = new java.util.HashMap<String, Object>();
+        if (options != null) {
+            params.putAll(ObjectUtils.only(options, keys));
+        }
+        if (term != null) {
+            params.put("term", term);
+        }
+        return params;
+    }
+
     @SuppressWarnings({"rawtypes", "unchecked"})
     private static Map withJsonContentType(Map options) {
         Map merged = new java.util.HashMap();

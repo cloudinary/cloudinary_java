@@ -199,6 +199,25 @@ cloudinary.api().deleteDatasourceEntries("usage_rights", Arrays.asList("editoria
 deletes them for good, max 20 per call, and returns only the deleted values with `partial` and
 `count` (the number of active values left).
 
+To search the active values of one field, or of all fields (the last argument is the options
+`Map`, or `null`):
+
+```java
+ApiResponse inField = cloudinary.api().searchMetadataFieldDatasource("usage_rights", "edit",
+        ObjectUtils.asMap("max_results", 10));
+List<Map> values = (List<Map>) inField.get("values");    // each: external_id, value
+
+ApiResponse inAllFields = cloudinary.api().searchAllMetadataFieldDatasources("edit", null);
+List<Map> matches = (List<Map>) inAllFields.get("data");  // each: field_id, id, value
+```
+
+The term matches any part of the value, ignoring case. In `searchMetadataFieldDatasource` it may
+be `null`, which returns all the active values of the field. Its options are `max_results`,
+`exact_match` (match the whole value) and `payload`: a map of an asset's metadata, field external
+id to value, to get only the values the conditional rules allow for that asset.
+`searchAllMetadataFieldDatasources` needs a term and takes only `max_results`. Its response body
+is a JSON array, which the SDK returns under the `data` key.
+
 ## Related
 
 - [upload-image.md](upload-image.md)

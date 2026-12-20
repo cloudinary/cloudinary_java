@@ -22,6 +22,7 @@ import org.apache.hc.core5.http.io.entity.EntityUtils;
 import org.apache.hc.core5.http.io.entity.StringEntity;
 import org.apache.hc.core5.net.URIBuilder;
 import org.apache.hc.core5.util.Timeout;
+import org.cloudinary.json.JSONArray;
 import org.cloudinary.json.JSONException;
 import org.cloudinary.json.JSONObject;
 import org.cloudinary.json.JSONTokener;
@@ -33,6 +34,7 @@ import java.lang.reflect.Constructor;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -115,8 +117,16 @@ public class ApiStrategy extends AbstractApiStrategy {
             // Parse straight from the stream (explicit UTF-8) to avoid buffering the whole body as a String.
             Map<String, Object> result;
             try (InputStream content = entity.getContent()) {
-                JSONObject responseJSON = new JSONObject(new JSONTokener(new InputStreamReader(content, StandardCharsets.UTF_8)));
-                result = ObjectUtils.toMap(responseJSON);
+                Object responseJSON = new JSONTokener(new InputStreamReader(content, StandardCharsets.UTF_8)).nextValue();
+                if (responseJSON instanceof JSONArray) {
+                    // An array body is returned under the "data" key
+                    result = new HashMap<String, Object>();
+                    result.put("data", ObjectUtils.toList((JSONArray) responseJSON));
+                } else if (responseJSON instanceof JSONObject) {
+                    result = ObjectUtils.toMap((JSONObject) responseJSON);
+                } else {
+                    throw new RuntimeException("Invalid JSON response from server: expected an object or an array, got " + describe(responseJSON));
+                }
             } catch (JSONException e) {
                 if (e.getCause() instanceof IOException) {
                     // network failure while reading the body: same error type as before streaming the parse
@@ -130,6 +140,15 @@ public class ApiStrategy extends AbstractApiStrategy {
         } catch (IOException e) {
             throw new GeneralError("Error executing request: " + e.getMessage());
         }
+    }
+
+    // Describes a parsed JSON value that is not an object or an array, for example "number: 123"
+    private static String describe(Object value) {
+        if (JSONObject.NULL.equals(value)) {
+            return "null";
+        }
+        String type = value instanceof String ? "string" : value instanceof Number ? "number" : "boolean";
+        return type + ": " + value;
     }
 
     @SuppressWarnings("unchecked")

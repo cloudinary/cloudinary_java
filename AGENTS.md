@@ -61,6 +61,8 @@ and one error-handling block mapping every failure to a non-zero exit with a rea
 - Options are untyped `Map`s built with `ObjectUtils.asMap(k, v, ...)`; responses are `Map`s keyed
   by the raw API field names (`public_id`, `secure_url`, `asset_id`). There are no typed response
   objects.
+- A new `Api` method takes a trailing options `Map` and gets no overload without it. Older methods
+  have both only because the options version was added later and the original was kept.
 - `Cloudinary` is safe to share as a singleton. `Url` is a **mutable** builder and is not
   thread-safe; call `cloudinary.url()` per URL.
 

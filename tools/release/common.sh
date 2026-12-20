@@ -34,6 +34,17 @@ current_version() {
   echo "$version"
 }
 
+# Prints the body of the changelog entry of the given version
+changelog_entry() {
+  # Skip the header of the entry, its underline and leading blank lines
+  awk -v header="$1 / " '
+    found && /^[0-9]+\.[0-9]+\.[0-9]+ \/ / { exit }
+    found && !started && (/^=+$/ || /^[[:space:]]*$/) { next }
+    found { started = 1; print }
+    !found && index($0, header) == 1 { found = 1 }
+  ' CHANGELOG.md
+}
+
 # Prints the Maven group as a repository path, for example com/cloudinary
 group_path() {
   sed -n 's/^group=//p' gradle.properties | tr . /

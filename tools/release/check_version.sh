@@ -41,3 +41,8 @@ echo "tests=$tests"
 echo "build=$build"
 echo "publish=$publish"
 echo "release=$release"
+# Print the changelog entry as a multiline output
+delimiter="changes_$RANDOM$RANDOM"
+echo "changes<<$delimiter"
+changelog_entry "$version"
+echo "$delimiter"

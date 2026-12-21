@@ -58,7 +58,8 @@ jobs:
       - name: Post to Slack
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          SLACK_CHANNEL: ${{ (inputs.failed || inputs.dry_run) && vars.SLACK_CHANNEL_BUILD || vars.SLACK_CHANNEL_RELEASE }}
+          SLACK_CHANNEL_RELEASE: ${{ vars.SLACK_CHANNEL_RELEASE }}
+          SLACK_CHANNEL_BUILD: ${{ vars.SLACK_CHANNEL_BUILD }}
           SDK_NAME: ${{ inputs.sdk_name }}
           VERSION: ${{ inputs.version }}
           CHANGES: ${{ inputs.changes }}
@@ -67,8 +68,18 @@ jobs:
         run: |
           set -euo pipefail
           : "${SLACK_WEBHOOK_URL:?SLACK_WEBHOOK_URL is not set}"
-          channel="${SLACK_CHANNEL:-}"
-          [[ -z "$channel" ]] || channel="#${channel#\#}"
+          # A dry run or a failure goes to the build channel, a release to the release channel
+          if [[ "$FAILED" == "true" || "$DRY_RUN" == "true" ]]; then
+            channel_variable=SLACK_CHANNEL_BUILD
+          else
+            channel_variable=SLACK_CHANNEL_RELEASE
+          fi
+          channel="${!channel_variable:-}"
+          if [[ -z "$channel" ]]; then
+            echo "::warning::$channel_variable is not set, so the message goes to the channel of the webhook"
+          else
+            channel="#${channel#\#}"
+          fi
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
           title=""
@@ -77,7 +88,7 @@ jobs:
           fi
           if [[ "$FAILED" == "true" ]]; then
             color=danger
-            title+="Deployment for $SDK_NAME to version $VERSION Has failed"
+            title+="*The release of the Cloudinary $SDK_NAME version $VERSION has failed*"
             message="For more info, please see build log: $run_url"
           else
             color=good

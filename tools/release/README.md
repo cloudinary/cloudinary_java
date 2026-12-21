@@ -19,6 +19,8 @@ The merge starts the **Release** workflow, which runs these jobs in order:
 | Create GitHub release | Creates the tag and the GitHub release from the changelog entry |
 | Notify Slack | Posts the new version and its changelog entry, or the failure, to Slack |
 
+The artifacts appear on Maven Central a few minutes after the workflow finishes.
+
 Notify Slack reads the `SLACK_WEBHOOK_URL` secret and the `SLACK_CHANNEL_RELEASE` and
 `SLACK_CHANNEL_BUILD` variables of the `release` environment. A release goes to the release
 channel; a dry run or a failure goes to the build channel.

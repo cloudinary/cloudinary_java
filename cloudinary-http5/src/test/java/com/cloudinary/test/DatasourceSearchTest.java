@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Offline tests (local HTTP server) for the datasource search requests.
@@ -60,5 +61,34 @@ public class DatasourceSearchTest extends MockedApiTest {
         assertEquals("red", getParam("term"));
         assertEquals(5, getParam("max_results"));
         assertNull(getParam("exact_match"));
+    }
+
+    @Test
+    public void testSearchAllDatasourcesRequiresTerm() throws Exception {
+        try {
+            cloudinary.api().searchAllMetadataFieldDatasources(null, ObjectUtils.asMap("max_results", 5));
+            fail("expected IllegalArgumentException");
+        } catch (IllegalArgumentException e) {
+            assertEquals("Must supply term", e.getMessage());
+        }
+        // No request was sent
+        assertNull(getURL());
+    }
+
+    @Test
+    public void testBlankTermIsSentAsIs() throws Exception {
+        cloudinary.api().searchMetadataFieldDatasource("upc", "", ObjectUtils.asMap("exact_match", true));
+        assertEquals("", getParam("term"));
+        assertEquals(true, getParam("exact_match"));
+
+        cloudinary.api().searchMetadataFieldDatasource("upc", " ", null);
+        assertEquals(" ", getParam("term"));
+
+        responseBody = "[]";
+        cloudinary.api().searchAllMetadataFieldDatasources("", null);
+        assertEquals("", getParam("term"));
+
+        cloudinary.api().searchAllMetadataFieldDatasources(" ", null);
+        assertEquals(" ", getParam("term"));
     }
 }

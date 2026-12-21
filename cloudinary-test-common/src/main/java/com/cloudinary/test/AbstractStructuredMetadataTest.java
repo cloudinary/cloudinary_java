@@ -373,7 +373,8 @@ public abstract class AbstractStructuredMetadataTest extends MockableTest {
 
     @Test
     public void testSearchMetadataFieldDatasource() throws Exception {
-        String fieldExternalId = createSearchField("testSearchDatasource");
+        String name = "testSearchDatasource";
+        String fieldExternalId = createSearchField(name);
 
         ApiResponse result = api.searchMetadataFieldDatasource(fieldExternalId, null, null);
         assertEquals(3, ((List) result.get("values")).size());
@@ -387,7 +388,7 @@ public abstract class AbstractStructuredMetadataTest extends MockableTest {
         result = api.searchMetadataFieldDatasource(fieldExternalId, "apple", asMap("exact_match", true));
         assertEquals(0, ((List) result.get("values")).size());
 
-        result = api.searchMetadataFieldDatasource(fieldExternalId, "apple_" + SUFFIX, asMap("exact_match", true));
+        result = api.searchMetadataFieldDatasource(fieldExternalId, searchValue("apple", name), asMap("exact_match", true));
         assertEquals(Collections.singletonList("search1"), searchResultIds(result, "values", "external_id"));
 
         result = api.searchMetadataFieldDatasource(fieldExternalId, "no_such_value", null);
@@ -401,32 +402,41 @@ public abstract class AbstractStructuredMetadataTest extends MockableTest {
 
     @Test
     public void testSearchAllMetadataFieldDatasources() throws Exception {
-        String fieldExternalId = createSearchField("testSearchAllDatasources");
+        String name = "testSearchAllDatasources";
+        String fieldExternalId = createSearchField(name);
 
-        ApiResponse result = api.searchAllMetadataFieldDatasources("PRICOT_" + SUFFIX, null);
+        ApiResponse result = api.searchAllMetadataFieldDatasources(searchValue("PRICOT", name), null);
         List<Map> data = (List<Map>) result.get("data");
         assertEquals(1, data.size());
         assertEquals(fieldExternalId, data.get(0).get("field_id"));
         assertEquals("search2", data.get(0).get("id"));
-        assertEquals("apricot_" + SUFFIX, data.get(0).get("value"));
+        assertEquals(searchValue("apricot", name), data.get(0).get("value"));
 
-        result = api.searchAllMetadataFieldDatasources("_" + SUFFIX, asMap("max_results", 1));
+        result = api.searchAllMetadataFieldDatasources(searchValue("", name), null);
+        assertEquals(3, ((List) result.get("data")).size());
+
+        result = api.searchAllMetadataFieldDatasources(searchValue("", name), asMap("max_results", 1));
         assertEquals(1, ((List) result.get("data")).size());
 
-        result = api.searchAllMetadataFieldDatasources("no_such_value_" + SUFFIX, null);
+        result = api.searchAllMetadataFieldDatasources(searchValue("no_such_value", name), null);
         assertEquals(0, ((List) result.get("data")).size());
     }
 
     // Metadata test helpers
-    private String createSearchField(String labelPrefix) throws Exception {
+    private String createSearchField(String name) throws Exception {
         MetadataField<String> enumField = new MetadataField<String>(MetadataFieldType.ENUM);
-        enumField.setLabel(labelPrefix + "_" + SUFFIX);
+        enumField.setLabel(name + "_" + SUFFIX);
         List<MetadataDataSource.Entry> entries = new ArrayList<MetadataDataSource.Entry>();
-        entries.add(new MetadataDataSource.Entry("search1", "apple_" + SUFFIX));
-        entries.add(new MetadataDataSource.Entry("search2", "apricot_" + SUFFIX));
-        entries.add(new MetadataDataSource.Entry("search3", "banana_" + SUFFIX));
+        entries.add(new MetadataDataSource.Entry("search1", searchValue("apple", name)));
+        entries.add(new MetadataDataSource.Entry("search2", searchValue("apricot", name)));
+        entries.add(new MetadataDataSource.Entry("search3", searchValue("banana", name)));
         enumField.setDataSource(new MetadataDataSource(entries));
         return addFieldToAccount(enumField).get("external_id").toString();
+    }
+
+    // Builds a datasource value that only the search field of the given name holds
+    private String searchValue(String prefix, String name) {
+        return prefix + "_" + name + "_" + SUFFIX;
     }
 
     private List<Object> searchResultIds(ApiResponse result, String listKey, String idKey) {

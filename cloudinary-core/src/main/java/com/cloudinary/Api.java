@@ -847,12 +847,14 @@ public class Api {
      *
      * @param fieldExternalId The id of the field to search in
      * @param term            The text to search for, in any part of the value and ignoring case.
-     *                        {@code null} returns all the active entries.
-     * @param options         Extra options. {@code max_results} limits the number of entries returned.
+     *                        {@code null} matches all the active entries.
+     * @param options         Extra options. {@code max_results} limits the number of entries returned: 255 by
+     *                        default, and a larger value is cut to 255.
      *                        Set {@code exact_match} to {@code true} to match the whole value.
      *                        Set {@code payload} to a map of the asset's metadata (field external id to value) to
      *                        return only the entries that the conditional metadata rules allow for it.
-     * @return The matching datasource entries (a map with a {@code values} key).
+     * @return The matching datasource entries (a map with a {@code values} key), up to 255. Nothing in the
+     *         response shows whether more entries match.
      * @throws Exception
      */
     public ApiResponse searchMetadataFieldDatasource(String fieldExternalId, String term, Map options) throws Exception {
@@ -864,13 +866,17 @@ public class Api {
     /**
      * Search the active datasource entries of all the fields
      *
-     * @param term    The text to search for, in any part of the value and ignoring case.
-     * @param options Extra options. {@code max_results} limits the number of entries returned.
+     * @param term    The text to search for, in any part of the value and ignoring case. Required.
+     * @param options Extra options. {@code max_results} limits the number of entries returned, 100 by default.
      * @return The matching entries (a map with a {@code data} key), each with {@code field_id}, {@code id} and
      *         {@code value}.
+     * @throws IllegalArgumentException If the term is {@code null}
      * @throws Exception
      */
     public ApiResponse searchAllMetadataFieldDatasources(String term, Map options) throws Exception {
+        if (term == null) {
+            throw new IllegalArgumentException("Must supply term");
+        }
         List<String> uri = Arrays.asList("metadata_fields", "datasource", "search");
         return callApi(HttpMethod.POST, uri, datasourceSearchParams(term, options, "max_results"), withJsonContentType(options));
     }

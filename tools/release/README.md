@@ -21,9 +21,8 @@ The merge starts the **Release** workflow, which runs these jobs in order:
 
 The artifacts appear on Maven Central a few minutes after the workflow finishes.
 
-Notify Slack reads the `SLACK_WEBHOOK_URL` secret and the `SLACK_CHANNEL_RELEASE` and
-`SLACK_CHANNEL_BUILD` variables of the `release` environment. A release goes to the release
-channel; a dry run or a failure goes to the build channel.
+Notify Slack reads the `SLACK_WEBHOOK_URL`, `SLACK_CHANNEL_RELEASE` and `SLACK_CHANNEL_BUILD`
+secrets. A release goes to the release channel; a dry run or a failure goes to the build channel.
 
 To post a message by hand, run **Notify Slack** from the Actions tab and enter the name, the
 version and the changes. `dry_run` is on by default; turn it off to post to the release channel.

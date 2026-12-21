@@ -58,8 +58,8 @@ jobs:
       - name: Post to Slack
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-          SLACK_CHANNEL_RELEASE: ${{ vars.SLACK_CHANNEL_RELEASE }}
-          SLACK_CHANNEL_BUILD: ${{ vars.SLACK_CHANNEL_BUILD }}
+          SLACK_CHANNEL_RELEASE: ${{ secrets.SLACK_CHANNEL_RELEASE }}
+          SLACK_CHANNEL_BUILD: ${{ secrets.SLACK_CHANNEL_BUILD }}
           SDK_NAME: ${{ inputs.sdk_name }}
           VERSION: ${{ inputs.version }}
           CHANGES: ${{ inputs.changes }}

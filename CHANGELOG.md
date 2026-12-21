@@ -1,3 +1,10 @@
+2.8.0 / 2026-12-21
+==================
+
+* Add Slack notification to the release workflow
+* Read the Slack channels from secrets
+* Add search of metadata field datasources
+
 2.7.0 / 2026-12-11
 ==================
 

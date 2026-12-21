@@ -7,13 +7,7 @@ cd "$(dirname "$0")/../.."
 sha="${GITHUB_SHA:-$(git rev-parse HEAD)}"
 version=$(current_version)
 notes=$(mktemp)
-# Print the body of the entry: skip its header, underline and leading blank lines
-awk -v header="$version / " '
-  found && /^[0-9]+\.[0-9]+\.[0-9]+ \/ / { exit }
-  found && !started && (/^=+$/ || /^[[:space:]]*$/) { next }
-  found { started = 1; print }
-  !found && index($0, header) == 1 { found = 1 }
-' CHANGELOG.md > "$notes"
+changelog_entry "$version" > "$notes"
 
 [[ -s "$notes" ]] || notice "CHANGELOG.md has no entry for $version, so the release notes are empty"
 

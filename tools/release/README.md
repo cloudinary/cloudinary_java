@@ -17,8 +17,19 @@ The merge starts the **Release** workflow, which runs these jobs in order:
 | Sign | Signs them and creates the bundle |
 | Publish to Maven Central | Uploads the bundle and waits until it is accepted for publishing |
 | Create GitHub release | Creates the tag and the GitHub release from the changelog entry |
+| Notify Slack | Posts the new version and its changelog entry, or the failure, to Slack |
 
 The artifacts appear on Maven Central a few minutes after the workflow finishes.
+
+Notify Slack reads the `SLACK_WEBHOOK_URL` secret and the `SLACK_CHANNEL_RELEASE` and
+`SLACK_CHANNEL_BUILD` variables of the `release` environment. A release goes to the release
+channel; a dry run or a failure goes to the build channel.
+
+To post a message by hand, run **Notify Slack** from the Actions tab and enter the name, the
+version and the changes. `dry_run` is on by default; turn it off to post to the release channel.
+
+`notify-slack.yml` uses nothing else from this repository, so it can be copied to another one
+as it is.
 
 ## Run the Release workflow by hand
 

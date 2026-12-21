@@ -55,6 +55,7 @@ jobs:
       build: ${{ steps.version.outputs.build }}
       publish: ${{ steps.version.outputs.publish }}
       release: ${{ steps.version.outputs.release }}
+      changes: ${{ steps.version.outputs.changes }}
 
     steps:
       - name: Checkout code
@@ -221,3 +222,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: tools/release/create_github_release.sh
+
+  notify:
+    name: Notify Slack
+    needs: [check, test, build, sign, publish, github-release]
+    if: >-
+      !cancelled() && needs.check.result != 'skipped' &&
+      (contains(needs.*.result, 'failure') ||
+      (needs.check.outputs.proceed == 'true' && (needs.check.outputs.dry_run == 'true' ||
+      needs.publish.result == 'success' || needs.github-release.result == 'success')))
+    uses: ./.github/workflows/notify-slack.yml
+    with:
+      sdk_name: Java SDK
+      version: ${{ needs.check.outputs.version }}
+      changes: ${{ needs.check.outputs.changes }}
+      failed: ${{ contains(needs.*.result, 'failure') }}
+      dry_run: ${{ needs.check.outputs.dry_run == 'true' }}
+    secrets: inherit

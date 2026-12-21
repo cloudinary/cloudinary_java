@@ -1,0 +1,106 @@
+name: Notify Slack
+
+on:
+  workflow_call:
+    inputs:
+      sdk_name:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      changes:
+        type: string
+        default: ''
+      failed:
+        type: boolean
+        required: true
+      dry_run:
+        type: boolean
+        required: true
+  workflow_dispatch:
+    inputs:
+      sdk_name:
+        description: 'Name in the message, for example "Java SDK"'
+        type: string
+        required: true
+      version:
+        description: 'Version in the message'
+        type: string
+        required: true
+      changes:
+        description: 'Changes of the version'
+        type: string
+        default: ''
+      failed:
+        description: 'Post the failure message instead of the release message'
+        type: boolean
+        default: false
+      dry_run:
+        description: 'Dry run: mark the message as a dry run and post it to the build channel'
+        type: boolean
+        default: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  notify:
+    name: Post to Slack
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+
+    steps:
+      - name: Post to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          SLACK_CHANNEL_RELEASE: ${{ vars.SLACK_CHANNEL_RELEASE }}
+          SLACK_CHANNEL_BUILD: ${{ vars.SLACK_CHANNEL_BUILD }}
+          SDK_NAME: ${{ inputs.sdk_name }}
+          VERSION: ${{ inputs.version }}
+          CHANGES: ${{ inputs.changes }}
+          FAILED: ${{ inputs.failed }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          : "${SLACK_WEBHOOK_URL:?SLACK_WEBHOOK_URL is not set}"
+          # A dry run or a failure goes to the build channel, a release to the release channel
+          if [[ "$FAILED" == "true" || "$DRY_RUN" == "true" ]]; then
+            channel_variable=SLACK_CHANNEL_BUILD
+          else
+            channel_variable=SLACK_CHANNEL_RELEASE
+          fi
+          channel="${!channel_variable:-}"
+          if [[ -z "$channel" ]]; then
+            echo "::warning::$channel_variable is not set, so the message goes to the channel of the webhook"
+          else
+            channel="#${channel#\#}"
+          fi
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          title=""
+          if [[ "$DRY_RUN" == "true" ]]; then
+            title=$'*DRY RUN*\n'
+          fi
+          if [[ "$FAILED" == "true" ]]; then
+            color=danger
+            title+="*The release of the Cloudinary $SDK_NAME version $VERSION has failed*"
+            message="For more info, please see build log: $run_url"
+          else
+            color=good
+            title+="*The Cloudinary $SDK_NAME has been updated to version $VERSION*"
+            message="$CHANGES"$'\n\n'"Build URL: $run_url"
+          fi
+
+          # Leave the channel out when none is given, so the webhook posts to its own channel
+          data=$(jq -n --arg channel "$channel" --arg title "$title" --arg color "$color" --arg message "$message" \
+            '(if $channel == "" then {} else {channel: $channel} end) + {text: $title, attachments: [{color: $color, text: $message}]}')
+
+          if ! curl -sS --fail -o /dev/null -X POST -H 'Content-type: application/json' --data "$data" "$SLACK_WEBHOOK_URL"; then
+            echo "Could not post the message to Slack" >&2
+            exit 1
+          fi

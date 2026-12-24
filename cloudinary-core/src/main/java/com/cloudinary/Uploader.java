@@ -144,6 +144,7 @@ public class Uploader {
                 result = upload(file, options);
             } else {
                 if (!options.containsKey("filename") && StringUtils.isNotBlank(filename)) {
+                    options = new HashMap(options);
                     options.put("filename", filename);
                 }
                 result = uploadLargeParts(input, options, bufferSize, length, offset, uniqueUploadId, progressCallback);
@@ -266,8 +267,10 @@ public class Uploader {
     public Map generateSprite(String tag, Map options) throws IOException {
         if (options == null)
             options = Collections.singletonMap("tag", tag);
-        else
+        else {
+            options = new HashMap(options);
             options.put("tag", tag);
+        }
 
         return callApi("sprite", buildGenerateSpriteParams(options), options, null);
     }
@@ -275,8 +278,10 @@ public class Uploader {
     public Map generateSprite(String[] urls, Map options) throws IOException {
         if (options == null)
             options = Collections.singletonMap("urls", urls);
-        else
+        else {
+            options = new HashMap(options);
             options.put("urls", urls);
+        }
 
         return callApi("sprite", buildGenerateSpriteParams(options), options, null);
     }
@@ -285,6 +290,7 @@ public class Uploader {
         if (options == null) {
             options = Collections.singletonMap("urls", urls);
         } else {
+            options = new HashMap(options);
             options.put("urls", urls);
         }
 
@@ -295,6 +301,7 @@ public class Uploader {
         if (options == null) {
             options = Collections.singletonMap("tag", tag);
         } else {
+            options = new HashMap(options);
             options.put("tag", tag);
         }
 
@@ -544,8 +551,9 @@ public class Uploader {
     public String uploadTagParams(Map options) {
         if (options == null)
             options = new HashMap();
-        if (options.get("resource_type") == null) {
+        else
             options = new HashMap(options);
+        if (options.get("resource_type") == null) {
             options.put("resource_type", "auto");
         }
 
